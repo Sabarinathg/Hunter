@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HUNTER SYSTEM // Daily Ascension</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#080a10;
+    --panel:#0f1420;
+    --panel-2:#141a29;
+    --border:#232c40;
+    --border-lit:#3a5fd9;
+    --text:#e7ebf5;
+    --text-dim:#7c869c;
+    --text-faint:#4a5468;
+    --blue:#4c8dff;
+    --blue-glow:rgba(76,141,255,0.35);
+    --purple:#9b6bff;
+    --purple-glow:rgba(155,107,255,0.4);
+    --gold:#f2b705;
+    --gold-glow:rgba(242,183,5,0.35);
+    --success:#33d17a;
+    --danger:#ff4d5e;
+    --radius:2px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at top, rgba(76,141,255,0.06), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding:24px 16px 80px;
+  }
+  .wrap{max-width:720px; margin:0 auto;}
+
+  /* corner-bracket "system panel" signature element */
+  .panel{
+    position:relative;
+    background:var(--panel);
+    border:1px solid var(--border);
+    padding:20px;
+    margin-bottom:16px;
+  }
+  .panel::before, .panel::after{
+    content:'';
+    position:absolute;
+    width:10px; height:10px;
+    border-color:var(--border-lit);
+    opacity:0.8;
+  }
+  .panel::before{ top:-1px; left:-1px; border-top:2px solid; border-left:2px solid; }
+  .panel::after{ bottom:-1px; right:-1px; border-bottom:2px solid; border-right:2px solid; }
+
+  .eyebrow{
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    letter-spacing:2px;
+    color:var(--blue);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+
+  /* HEADER / STATUS WINDOW */
+  .status-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .hunter-name{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:26px; letter-spacing:0.5px; }
+  .hunter-name span{ color:var(--text-dim); font-weight:500; font-size:14px; display:block; margin-top:2px; font-family:'Inter',sans-serif;}
+  .rank-badge{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:34px;
+    width:64px; height:64px;
+    display:flex; align-items:center; justify-content:center;
+    border:2px solid var(--blue);
+    color:var(--blue);
+    box-shadow:0 0 18px var(--blue-glow) inset, 0 0 14px var(--blue-glow);
+    flex-shrink:0;
+  }
+  .xp-row{ margin-top:16px; }
+  .xp-labels{ display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:12px; color:var(--text-dim); margin-bottom:6px;}
+  .xp-bar{ height:10px; background:var(--panel-2); border:1px solid var(--border); position:relative; overflow:hidden;}
+  .xp-fill{ height:100%; background:linear-gradient(90deg, var(--blue), var(--purple)); transition:width .5s ease; box-shadow:0 0 10px var(--blue-glow);}
+
+  .stat-strip{ display:flex; gap:14px; margin-top:16px; flex-wrap:wrap;}
+  .stat-chip{ font-family:'Space Mono',monospace; font-size:12px; color:var(--text-dim); display:flex; gap:6px; align-items:center;}
+  .stat-chip b{ color:var(--text); font-size:15px; font-weight:700;}
+  .flame{ color:var(--gold); }
+
+  /* SECTION TITLES */
+  .sec-title{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:18px; letter-spacing:1px; text-transform:uppercase; display:flex; align-items:center; gap:8px; margin-bottom:2px;}
+  .sec-title .tier-tag{ font-family:'Space Mono',monospace; font-size:10px; color:var(--text-faint); border:1px solid var(--border); padding:2px 6px; text-transform:none; letter-spacing:0.5px;}
+  .sec-sub{ font-size:12.5px; color:var(--text-dim); margin-bottom:14px; line-height:1.5;}
+
+  /* CIRCUIT BLOCKS */
+  .circuit{ border:1px solid var(--border); background:var(--panel-2); margin-bottom:10px;}
+  .circuit-head{ display:flex; justify-content:space-between; align-items:center; padding:10px 14px; cursor:pointer; user-select:none;}
+  .circuit-head:hover{ background:rgba(76,141,255,0.05);}
+  .circuit-name{ font-family:'Rajdhani',sans-serif; font-weight:600; font-size:15px; letter-spacing:0.3px;}
+  .circuit-name .num{ color:var(--blue); margin-right:6px;}
+  .circuit-progress{ font-family:'Space Mono',monospace; font-size:11px; color:var(--text-dim);}
+  .circuit-body{ padding:0 14px 12px; display:none; }
+  .circuit-body.open{ display:block; }
+  .ex-row{ display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px dashed var(--border);}
+  .ex-row:first-child{ border-top:none; }
+  .ex-check{
+    width:18px; height:18px; flex-shrink:0;
+    border:1.5px solid var(--text-faint);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:12px; color:transparent;
+  }
+  .ex-check.done{ border-color:var(--success); color:var(--success); background:rgba(51,209,122,0.1);}
+  .ex-label{ font-size:13.5px; flex:1; }
+  .ex-label.done{ color:var(--text-faint); text-decoration:line-through; }
+  .ex-reps{ font-family:'Space Mono',monospace; font-size:11.5px; color:var(--text-dim); white-space:nowrap;}
+
+  /* BUTTONS */
+  .btn{
+    font-family:'Rajdhani',sans-serif; font-weight:700; letter-spacing:1px; text-transform:uppercase;
+    font-size:14px; padding:12px 20px; border:1px solid var(--blue); background:transparent; color:var(--blue);
+    cursor:pointer; transition:all .15s ease; width:100%;
+  }
+  .btn:hover{ background:var(--blue); color:#040610; box-shadow:0 0 16px var(--blue-glow);}
+  .btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  .btn:disabled:hover{ background:transparent; color:var(--blue); box-shadow:none;}
+  .btn-ghost{ border-color:var(--border); color:var(--text-dim); }
+  .btn-ghost:hover{ background:var(--panel-2); color:var(--text); box-shadow:none; border-color:var(--text-dim);}
+  .btn-gold{ border-color:var(--gold); color:var(--gold); }
+  .btn-gold:hover{ background:var(--gold); color:#040610; box-shadow:0 0 16px var(--gold-glow);}
+  .btn-row{ display:flex; gap:10px; }
+
+  /* STATS RADAR-ISH BARS */
+  .stat-bars{ display:flex; flex-direction:column; gap:10px; }
+  .stat-bar-row{ display:flex; align-items:center; gap:10px; }
+  .stat-bar-label{ font-family:'Space Mono',monospace; font-size:11px; width:38px; color:var(--text-dim); flex-shrink:0;}
+  .stat-bar-track{ flex:1; height:8px; background:var(--panel-2); border:1px solid var(--border); position:relative; overflow:hidden;}
+  .stat-bar-fill{ height:100%; transition:width .5s ease;}
+  .stat-bar-val{ font-family:'Space Mono',monospace; font-size:11px; color:var(--text-faint); width:34px; text-align:right; flex-shrink:0;}
+
+  /* HEATMAP */
+  .heatmap{ display:grid; grid-template-columns:repeat(14, 1fr); gap:4px; }
+  .heat-cell{ aspect-ratio:1; background:var(--panel-2); border:1px solid var(--border); }
+  .heat-cell.lvl1{ background:rgba(76,141,255,0.25); border-color:rgba(76,141,255,0.4);}
+  .heat-cell.lvl2{ background:rgba(76,141,255,0.55); border-color:rgba(76,141,255,0.7);}
+  .heat-cell.lvl3{ background:var(--blue); border-color:var(--blue); box-shadow:0 0 6px var(--blue-glow);}
+
+  /* BOSS FIGHT LOCK */
+  .boss-locked{ text-align:center; padding:20px 10px; color:var(--text-faint); font-family:'Space Mono',monospace; font-size:12px; line-height:1.7;}
+  .boss-locked b{ color:var(--text-dim); }
+
+  /* SIDE QUEST */
+  .side-quest-row{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border); background:var(--panel-2);}
+  .side-quest-row .ex-check{ width:20px; height:20px; }
+  .side-quest-text{ flex:1; }
+  .side-quest-text .sq-label{ font-size:13.5px; }
+  .side-quest-text .sq-xp{ font-family:'Space Mono',monospace; font-size:11px; color:var(--gold); }
+
+  /* TITLE BADGE */
+  .title-badge{
+    display:inline-block; margin-top:4px; font-family:'Space Mono',monospace; font-size:11px;
+    color:var(--gold); border:1px solid rgba(242,183,5,0.4); padding:2px 8px; letter-spacing:0.5px;
+  }
+
+  /* PENALTY ZONE */
+  .panel-penalty{
+    border-color:var(--danger);
+    background:rgba(255,77,94,0.06);
+    animation:penaltyFlicker 2.4s ease-in-out infinite;
+  }
+  .panel-penalty::before, .panel-penalty::after{ border-color:var(--danger); }
+  @keyframes penaltyFlicker{
+    0%,100%{ box-shadow:0 0 14px rgba(255,77,94,0.15); }
+    50%{ box-shadow:0 0 26px rgba(255,77,94,0.3); }
+  }
+  .penalty-eyebrow{ color:var(--danger); }
+  .penalty-title{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:19px; color:var(--danger); letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;}
+  .penalty-body{ font-size:13px; color:var(--text-dim); line-height:1.6; }
+  .penalty-body b{ color:var(--danger); }
+
+  /* MODAL - LEVEL UP (signature moment) */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(4,6,10,0.85); backdrop-filter:blur(3px);
+    display:none; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .modal-overlay.show{ display:flex; }
+  .levelup-card{
+    background:var(--panel); border:1px solid var(--purple); padding:36px 28px; text-align:center;
+    max-width:360px; width:100%; position:relative;
+    animation:pulseGlow 1.8s ease-in-out infinite;
+  }
+  @keyframes pulseGlow{
+    0%,100%{ box-shadow:0 0 20px var(--purple-glow); }
+    50%{ box-shadow:0 0 40px var(--purple-glow); }
+  }
+  @keyframes pulseGoldGlow{
+    0%,100%{ box-shadow:0 0 20px var(--gold-glow); }
+    50%{ box-shadow:0 0 40px var(--gold-glow); }
+  }
+  .levelup-card::before, .levelup-card::after{ content:''; position:absolute; width:14px; height:14px; border-color:var(--purple);}
+  .levelup-card::before{ top:-1px; left:-1px; border-top:2px solid; border-left:2px solid;}
+  .levelup-card::after{ bottom:-1px; right:-1px; border-bottom:2px solid; border-right:2px solid;}
+  .levelup-eyebrow{ font-family:'Space Mono',monospace; color:var(--purple); font-size:12px; letter-spacing:3px; margin-bottom:10px;}
+  .levelup-rank{ font-family:'Rajdhani',sans-serif; font-size:56px; font-weight:700; color:#fff; text-shadow:0 0 20px var(--purple-glow); line-height:1;}
+  .levelup-sub{ margin-top:10px; color:var(--text-dim); font-size:13.5px; }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--panel); border:1px solid var(--success); color:var(--success);
+    font-family:'Space Mono',monospace; font-size:12.5px; padding:10px 18px;
+    opacity:0; transition:opacity .3s ease, transform .3s ease; pointer-events:none; z-index:90;
+    white-space:nowrap;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(-6px); }
+
+  .footer-note{ text-align:center; color:var(--text-faint); font-size:11px; margin-top:24px; font-family:'Space Mono',monospace; line-height:1.6;}
+  a.reset-link{ color:var(--text-faint); text-decoration:underline; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- STATUS WINDOW -->
+  <div class="panel">
+    <div class="eyebrow">STATUS WINDOW</div>
+    <div class="status-top">
+      <div>
+        <div class="hunter-name" id="hunterName">HUNTER
+          <span id="hunterSub">Rank E &middot; Awakened recently</span>
+        </div>
+        <div id="titleBadgeWrap"></div>
+      </div>
+      <div class="rank-badge" id="rankBadge">E</div>
+    </div>
+    <div class="xp-row">
+      <div class="xp-labels">
+        <span id="xpCurLabel">0 XP</span>
+        <span id="xpNextLabel">400 XP to D-Rank</span>
+      </div>
+      <div class="xp-bar"><div class="xp-fill" id="xpFill" style="width:0%"></div></div>
+    </div>
+    <div class="stat-strip">
+      <div class="stat-chip"><span class="flame">&#9679;</span> Streak: <b id="streakVal">0</b> days</div>
+      <div class="stat-chip">Quests cleared: <b id="totalQuests">0</b></div>
+      <div class="stat-chip">Tier: <b id="tierVal">1</b> / 4</div>
+      <div class="stat-chip">Penalties: <b id="penaltyCount">0</b></div>
+    </div>
+  </div>
+
+  <!-- PENALTY ZONE (hidden unless active) -->
+  <div class="panel panel-penalty" id="penaltyPanel" style="display:none;">
+    <div class="eyebrow penalty-eyebrow">⚠ PENALTY ZONE</div>
+    <div class="penalty-title">System Interference Detected</div>
+    <div class="penalty-body" id="penaltyBody"></div>
+  </div>
+
+  <!-- DAILY QUEST -->
+  <div class="panel">
+    <div class="sec-title">Daily Quest <span class="tier-tag" id="questTierTag">TIER 1</span></div>
+    <div class="sec-sub" id="questSub">Your body's still calibrating — this is the scaled-down version of your full routine. Complete every circuit to clear today's quest.</div>
+
+    <div id="circuitList"></div>
+
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="btn" id="claimBtn" disabled>Claim Quest Reward</button>
+    </div>
+  </div>
+
+  <!-- SIDE QUEST -->
+  <div class="panel">
+    <div class="sec-title">Side Quest <span class="tier-tag">OPTIONAL</span></div>
+    <div class="sec-sub">Bonus objective. Doesn't block your Daily Quest — pure extra XP.</div>
+    <div class="side-quest-row">
+      <div class="ex-check" id="sideQuestCheck">✓</div>
+      <div class="side-quest-text">
+        <div class="sq-label" id="sideQuestLabel">Loading…</div>
+        <div class="sq-xp" id="sideQuestXpLabel">+20 XP</div>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-ghost" id="sideQuestBtn">Claim Side Quest</button>
+    </div>
+  </div>
+
+  <!-- BOSS FIGHT -->
+  <div class="panel">
+    <div class="sec-title">Weekly Boss Fight <span class="tier-tag" id="bossTag">LOCKED</span></div>
+    <div id="bossContent"></div>
+  </div>
+
+  <!-- STATS -->
+  <div class="panel">
+    <div class="sec-title">Hunter Stats</div>
+    <div class="sec-sub">Derived from the exercise types you've been clearing.</div>
+    <div class="stat-bars">
+      <div class="stat-bar-row"><div class="stat-bar-label">STR</div><div class="stat-bar-track"><div class="stat-bar-fill" id="barSTR" style="background:var(--blue); width:0%"></div></div><div class="stat-bar-val" id="valSTR">0</div></div>
+      <div class="stat-bar-row"><div class="stat-bar-label">AGI</div><div class="stat-bar-track"><div class="stat-bar-fill" id="barAGI" style="background:var(--purple); width:0%"></div></div><div class="stat-bar-val" id="valAGI">0</div></div>
+      <div class="stat-bar-row"><div class="stat-bar-label">VIT</div><div class="stat-bar-track"><div class="stat-bar-fill" id="barVIT" style="background:var(--gold); width:0%"></div></div><div class="stat-bar-val" id="valVIT">0</div></div>
+      <div class="stat-bar-row"><div class="stat-bar-label">COR</div><div class="stat-bar-track"><div class="stat-bar-fill" id="barCOR" style="background:var(--success); width:0%"></div></div><div class="stat-bar-val" id="valCOR">0</div></div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="panel">
+    <div class="sec-title">Ascension Log</div>
+    <div class="sec-sub">Last 14 days. Brighter = quest cleared.</div>
+    <div class="heatmap" id="heatmap"></div>
+  </div>
+
+  <!-- CLOUD SYNC -->
+  <div class="panel">
+    <div class="sec-title">Cloud Sync <span class="tier-tag" id="syncStatusTag">LOCAL ONLY</span></div>
+    <div class="sec-sub" id="syncSub">Connect a Hunter Code to keep your rank, XP, and streak identical across every device.</div>
+    <div id="syncConnectRow" style="display:flex; gap:8px; margin-bottom:10px;">
+      <input type="text" id="syncCodeInput" placeholder="Choose or enter your Hunter Code"
+        style="flex:1; background:var(--panel-2); border:1px solid var(--border); color:var(--text); padding:10px 12px; font-family:'Space Mono',monospace; font-size:13px;">
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="syncConnectBtn">Connect</button>
+      <button class="btn btn-ghost" id="syncNowBtn" style="display:none;">Sync Now</button>
+      <button class="btn btn-ghost" id="syncDisconnectBtn" style="display:none;">Disconnect</button>
+    </div>
+    <div id="syncLastText" style="margin-top:10px; font-family:'Space Mono',monospace; font-size:11px; color:var(--text-faint);"></div>
+  </div>
+
+  <div class="footer-note">
+    Data is stored only on this device (localStorage).<br>
+    <a class="reset-link" id="resetLink">Reset all progress</a>
+  </div>
+</div>
+
+<div class="toast" id="toast">+XP</div>
+
+<div class="modal-overlay" id="levelupOverlay">
+  <div class="levelup-card">
+    <div class="levelup-eyebrow">RANK UP</div>
+    <div class="levelup-rank" id="levelupRank">D</div>
+    <div class="levelup-sub" id="levelupSub">You have surpassed your former limits.</div>
+    <button class="btn" style="margin-top:20px; border-color:var(--purple); color:var(--purple);" onclick="closeLevelUp()">Continue</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lootOverlay">
+  <div class="levelup-card" style="border-color:var(--gold); animation:pulseGoldGlow 1.8s ease-in-out infinite;">
+    <div class="levelup-eyebrow" style="color:var(--gold);">TITLE EARNED</div>
+    <div class="levelup-rank" id="lootTitleText" style="font-size:32px; color:var(--gold); text-shadow:0 0 20px var(--gold-glow);">Iron Will</div>
+    <div class="levelup-sub">Boss Fight cleared. This title is now yours.</div>
+    <button class="btn btn-gold" style="margin-top:20px;" onclick="closeLootTitle()">Continue</button>
+  </div>
+</div>
+
+<script>
+/* ============ DATA MODEL ============ */
+const STORAGE_KEY = 'hunter_system_v1';
+
+function defaultState(){
+  return {
+    hunterName: 'HUNTER',
+    totalXP: 0,
+    streak: 0,
+    lastQuestDate: null,   // yyyy-mm-dd of last cleared quest
+    totalQuestsCleared: 0,
+    history: {},           // { 'yyyy-mm-dd': {xp, exercisesDone} }
+    todayChecks: {},        // exId -> true, resets when date changes
+    todayDate: null,
+    bossWeekCleared: {},    // { 'weekKey': true }
+    penaltyActive: false,
+    lastPenaltyAppliedDate: null,
+    lastPenaltyAmount: 0,
+    lastPenaltyMissedDays: 0,
+    totalPenalties: 0,
+    sideQuestClaimedDate: null,
+    titles: [],
+    currentTitle: null
+  };
+}
+
+let state = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    return Object.assign(defaultState(), parsed);
+  }catch(e){ return defaultState(); }
+}
+function save(){
+  state.updatedAt = Date.now();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  queueSyncPush();
+}
+
+/* ============ CLOUD SYNC (Supabase) ============
+   Fill these in from your Supabase project's Settings -> API page.
+   Leave them as-is and the app just runs local-only, no errors. */
+const SUPABASE_URL = https://fxhapulequuzcxkjnkjx.supabase.co;
+const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4aGFwdWxlcXV1emN4a2pua2p4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzNzg2NjMsImV4cCI6MjA5ODk1NDY2M30.Ac_vBZM9_QEjMEoig6oGzzST9sBiuDS1vnZn1Lo0Zvs;
+const SYNC_CODE_KEY = 'hunter_system_sync_code';
+
+let supabaseClient = null;
+if(SUPABASE_URL !== 'YOUR_SUPABASE_URL' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' && window.supabase){
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+function getSyncCode(){ return localStorage.getItem(SYNC_CODE_KEY); }
+
+let pushTimer = null;
+function queueSyncPush(){
+  if(!supabaseClient || !getSyncCode()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(syncPush, 1500);
+}
+
+async function syncPush(){
+  const code = getSyncCode();
+  if(!supabaseClient || !code) return;
+  try{
+    await supabaseClient.from('hunter_profiles').upsert({ code, state, updated_at: new Date().toISOString() });
+    setSyncStatus('synced');
+  }catch(e){
+    console.warn('Sync push failed', e);
+    setSyncStatus('error');
+  }
+}
+
+async function syncPull(){
+  const code = getSyncCode();
+  if(!supabaseClient || !code) return;
+  try{
+    const { data, error } = await supabaseClient.from('hunter_profiles').select('state').eq('code', code).maybeSingle();
+    if(error) throw error;
+    if(data && data.state){
+      const remote = data.state;
+      // most recently updated copy wins (compares embedded updatedAt timestamps)
+      if(!state.updatedAt || (remote.updatedAt && remote.updatedAt > state.updatedAt)){
+        state = Object.assign(defaultState(), remote);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } else {
+        await syncPush(); // local is newer, push it up instead
+      }
+    } else {
+      await syncPush(); // nothing remote yet, seed it with local state
+    }
+    setSyncStatus('synced');
+  }catch(e){
+    console.warn('Sync pull failed', e);
+    setSyncStatus('error');
+  }
+}
+
+function setSyncStatus(status){
+  const tag = document.getElementById('syncStatusTag');
+  const lastText = document.getElementById('syncLastText');
+  if(!getSyncCode()){ tag.textContent = 'LOCAL ONLY'; lastText.textContent = ''; return; }
+  if(status === 'synced'){
+    tag.textContent = 'SYNCED';
+    lastText.textContent = 'Last synced ' + new Date().toLocaleTimeString();
+  } else if(status === 'error'){
+    tag.textContent = 'SYNC ERROR';
+    lastText.textContent = 'Could not reach Supabase — check your keys/connection. Working from local copy.';
+  } else {
+    tag.textContent = 'CONNECTING…';
+  }
+}
+
+function renderSyncPanel(){
+  const code = getSyncCode();
+  const connectRow = document.getElementById('syncConnectRow');
+  const connectBtn = document.getElementById('syncConnectBtn');
+  const nowBtn = document.getElementById('syncNowBtn');
+  const disconnectBtn = document.getElementById('syncDisconnectBtn');
+  const sub = document.getElementById('syncSub');
+
+  if(!supabaseClient){
+    sub.textContent = 'Cloud sync is not configured yet — add your Supabase URL and anon key inside the file to enable this.';
+    connectBtn.disabled = true;
+    connectBtn.textContent = 'Not Configured';
+    nowBtn.style.display = 'none';
+    disconnectBtn.style.display = 'none';
+    return;
+  }
+
+  if(code){
+    sub.textContent = 'Connected with Hunter Code: ' + code + ' — use the same code on your other device to link it.';
+    connectRow.style.display = 'none';
+    connectBtn.style.display = 'none';
+    nowBtn.style.display = 'inline-block';
+    disconnectBtn.style.display = 'inline-block';
+  } else {
+    sub.textContent = "Connect a Hunter Code to keep your rank, XP, and streak identical across every device.";
+    connectRow.style.display = 'flex';
+    connectBtn.style.display = 'inline-block';
+    connectBtn.disabled = false;
+    connectBtn.textContent = 'Connect';
+    nowBtn.style.display = 'none';
+    disconnectBtn.style.display = 'none';
+  }
+  setSyncStatus(code ? 'synced' : null);
+}
+
+document.getElementById('syncConnectBtn').addEventListener('click', async () => {
+  const input = document.getElementById('syncCodeInput');
+  const code = input.value.trim();
+  if(!code){ alert('Enter a Hunter Code first — any unique word or phrase works.'); return; }
+  localStorage.setItem(SYNC_CODE_KEY, code);
+  setSyncStatus('connecting');
+  renderSyncPanel();
+  await syncPull();
+  renderAll();
+});
+document.getElementById('syncNowBtn').addEventListener('click', async () => {
+  setSyncStatus('connecting');
+  await syncPull();
+  renderAll();
+});
+document.getElementById('syncDisconnectBtn').addEventListener('click', () => {
+  if(confirm('Disconnect cloud sync? Your data stays on this device but will stop syncing.')){
+    localStorage.removeItem(SYNC_CODE_KEY);
+    renderSyncPanel();
+  }
+});
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+// reset today's checkbox state if the date rolled over
+if(state.todayDate !== todayStr()){
+  state.todayChecks = {};
+  state.todayDate = todayStr();
+  save();
+}
+
+/* ============ PENALTY ZONE ============
+   Miss a full day (quest not cleared) and you take an XP hit + lose
+   your streak, same as the "penalty for skipping the daily quest" idea. */
+function checkPenalty(){
+  if(!state.lastQuestDate) return; // never cleared a quest yet, nothing to miss
+  if(state.lastPenaltyAppliedDate === todayStr()) return; // already applied today
+
+  const last = new Date(state.lastQuestDate + 'T00:00:00');
+  const today = new Date(todayStr() + 'T00:00:00');
+  const diffDays = Math.round((today - last) / 86400000);
+
+  if(diffDays > 1){
+    const missedDays = diffDays - 1;
+    const penalty = Math.min(missedDays * 20, 100);
+    state.totalXP = Math.max(0, state.totalXP - penalty);
+    state.streak = 0;
+    state.penaltyActive = true;
+    state.lastPenaltyAppliedDate = todayStr();
+    state.lastPenaltyAmount = penalty;
+    state.lastPenaltyMissedDays = missedDays;
+    state.totalPenalties += 1;
+    save();
+  }
+}
+checkPenalty();
+
+/* ============ SIDE QUESTS ============ */
+const SIDE_QUEST_POOL = [
+  { label: 'Extra 10 min walk', xp: 20 },
+  { label: '5 extra minutes of stretching', xp: 15 },
+  { label: '20 extra bodyweight squats', xp: 25 },
+  { label: 'Drink 2L water today', xp: 15 },
+  { label: 'Get 7+ hours of sleep tonight', xp: 20 },
+];
+function getTodaysSideQuest(){
+  const d = new Date();
+  const dayOfYear = Math.floor((d - new Date(d.getFullYear(),0,0)) / 86400000);
+  return SIDE_QUEST_POOL[dayOfYear % SIDE_QUEST_POOL.length];
+}
+
+/* ============ BOSS LOOT TITLES ============ */
+const TITLE_POOL = [
+  'Iron Will', 'Dawn Breaker', 'Relentless', 'Unshaken', 'First Light',
+  'Steel Resolve', 'Quiet Storm', 'The Undeterred'
+];
+function rollTitle(){
+  const unused = TITLE_POOL.filter(t => !state.titles.includes(t));
+  const pool = unused.length ? unused : TITLE_POOL;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/* ============ RANK CONFIG ============ */
+const RANKS = [
+  {name:'E', min:0},
+  {name:'D', min:400},
+  {name:'C', min:1200},
+  {name:'B', min:3000},
+  {name:'A', min:6000},
+  {name:'S', min:12000},
+];
+function getRankIndex(xp){
+  let idx = 0;
+  for(let i=0;i<RANKS.length;i++){ if(xp >= RANKS[i].min) idx = i; }
+  return idx;
+}
+
+/* ============ QUEST TIERS ============
+   Tier scales toward the real Circuit 1-4 workout from the video.
+   Substitutions are used early to protect a beginner from injury
+   (diamond pushups / squat jumps come only once tier 4 unlocks). */
+const TIERS = [
+  { // TIER 1 — first ~6 quests
+    label: 'Foundation',
+    sub: "Beginner-safe version. Building the pattern before adding load or impact.",
+    circuits: [
+      { name:'Circuit 1 — Warm Up', exercises:[
+        {id:'t1c1a', label:'Arm swings', reps:'15 reps', stat:'AGI'},
+        {id:'t1c1b', label:'Side rotations', reps:'10 each side', stat:'AGI'},
+        {id:'t1c1c', label:'Side lunges', reps:'10 reps', stat:'AGI'},
+        {id:'t1c1d', label:'Standing crunches', reps:'10 reps', stat:'COR'},
+        {id:'t1c1e', label:'Jumping jacks', reps:'20 reps', stat:'AGI'},
+      ]},
+      { name:'Circuit 2 — Push & Legs', exercises:[
+        {id:'t1c2a', label:'Wall push-ups', reps:'3 x 12', stat:'STR'},
+        {id:'t1c2b', label:'Bodyweight squats', reps:'3 x 15', stat:'STR'},
+        {id:'t1c2c', label:'Glute bridges', reps:'2 x 12', stat:'VIT'},
+      ]},
+      { name:'Circuit 4 — Core', exercises:[
+        {id:'t1c4a', label:'Knee touches', reps:'10 reps', stat:'COR'},
+        {id:'t1c4b', label:'Bicycles', reps:'10 reps', stat:'COR'},
+        {id:'t1c4c', label:'Plank hold', reps:'20 sec', stat:'COR'},
+      ]},
+    ]
+  },
+  { // TIER 2 — quests 7-13
+    label: 'Momentum',
+    sub: "Reps go up, wall push-ups move to an incline. Same movements, more load.",
+    circuits: [
+      { name:'Circuit 1 — Warm Up', exercises:[
+        {id:'t2c1a', label:'Arm swings', reps:'20 reps', stat:'AGI'},
+        {id:'t2c1b', label:'Side rotations', reps:'12 each side', stat:'AGI'},
+        {id:'t2c1c', label:'Butt kicks', reps:'20 reps', stat:'AGI'},
+        {id:'t2c1d', label:'Standing crunches', reps:'15 reps', stat:'COR'},
+        {id:'t2c1e', label:'Jumping jacks', reps:'25 reps', stat:'AGI'},
+      ]},
+      { name:'Circuit 2 — Push & Legs', exercises:[
+        {id:'t2c2a', label:'Incline push-ups (table/chair)', reps:'3 x 10', stat:'STR'},
+        {id:'t2c2b', label:'Bodyweight squats', reps:'3 x 18', stat:'STR'},
+        {id:'t2c2c', label:'Squat hold', reps:'2 x 20 sec', stat:'VIT'},
+      ]},
+      { name:'Circuit 4 — Core', exercises:[
+        {id:'t2c4a', label:'Knee touches', reps:'15 reps', stat:'COR'},
+        {id:'t2c4b', label:'Russian twists', reps:'15 reps', stat:'COR'},
+        {id:'t2c4c', label:'Bicycles', reps:'15 reps', stat:'COR'},
+        {id:'t2c4d', label:'Knee-to-elbow plank', reps:'8 each side', stat:'COR'},
+      ]},
+    ]
+  },
+  { // TIER 3 — quests 14-20
+    label: 'Full Circuit',
+    sub: "Adding the arm circuit from Circuit 3 — use a water bottle if no dumbbells.",
+    circuits: [
+      { name:'Circuit 1 — Warm Up', exercises:[
+        {id:'t3c1a', label:'Arm swings + side rotations', reps:'20 + 12', stat:'AGI'},
+        {id:'t3c1b', label:'Side lunges', reps:'12 reps', stat:'AGI'},
+        {id:'t3c1c', label:'Butt kicks', reps:'25 reps', stat:'AGI'},
+        {id:'t3c1d', label:'Jumping jacks', reps:'30 reps', stat:'AGI'},
+      ]},
+      { name:'Circuit 2 — Push & Legs', exercises:[
+        {id:'t3c2a', label:'Incline / knee push-ups', reps:'3 x 12', stat:'STR'},
+        {id:'t3c2b', label:'Bodyweight squats', reps:'3 x 20', stat:'STR'},
+        {id:'t3c2c', label:'Squat hold', reps:'2 x 25 sec', stat:'VIT'},
+      ]},
+      { name:'Circuit 3 — Arms (bottle/dumbbell)', exercises:[
+        {id:'t3c3a', label:'Shoulder press', reps:'12 reps', stat:'STR'},
+        {id:'t3c3b', label:'Lateral raises', reps:'12 reps', stat:'STR'},
+        {id:'t3c3c', label:'Bicep curls', reps:'12 reps', stat:'STR'},
+        {id:'t3c3d', label:'Calf raises', reps:'15 reps', stat:'VIT'},
+      ]},
+      { name:'Circuit 4 — Core', exercises:[
+        {id:'t3c4a', label:'Russian twists', reps:'20 reps', stat:'COR'},
+        {id:'t3c4b', label:'Bicycles', reps:'20 reps', stat:'COR'},
+        {id:'t3c4c', label:'Knee-to-elbow plank', reps:'10 each side', stat:'COR'},
+      ]},
+    ]
+  },
+  { // TIER 4 — quest 21+, the actual filmed routine unlocked
+    label: 'Awakened',
+    sub: "The full routine as filmed — 20 sec work / 10 sec rest, all 4 circuits.",
+    circuits: [
+      { name:'Circuit 1 — Warm Up (20s/10s)', exercises:[
+        {id:'t4c1a', label:'Arm swings', reps:'20s', stat:'AGI'},
+        {id:'t4c1b', label:'Side rotations', reps:'20s', stat:'AGI'},
+        {id:'t4c1c', label:'Side lunges', reps:'20s', stat:'AGI'},
+        {id:'t4c1d', label:'Standing crunches', reps:'20s', stat:'COR'},
+        {id:'t4c1e', label:'Twisters', reps:'20s', stat:'COR'},
+        {id:'t4c1f', label:'Butt kicks', reps:'20s', stat:'AGI'},
+        {id:'t4c1g', label:'Cross stretch', reps:'20s', stat:'AGI'},
+        {id:'t4c1h', label:'Jumping jacks', reps:'20s', stat:'AGI'},
+      ]},
+      { name:'Circuit 2 — Push & Legs (20s/10s)', exercises:[
+        {id:'t4c2a', label:'Push-ups', reps:'20s', stat:'STR'},
+        {id:'t4c2b', label:'Squats', reps:'20s', stat:'STR'},
+        {id:'t4c2c', label:'Squat jumps', reps:'20s', stat:'VIT'},
+        {id:'t4c2d', label:'Diamond push-ups', reps:'20s', stat:'STR'},
+        {id:'t4c2e', label:'Squat jumps', reps:'20s', stat:'VIT'},
+        {id:'t4c2f', label:'Push-ups', reps:'20s', stat:'STR'},
+        {id:'t4c2g', label:'Squat hold', reps:'20s', stat:'VIT'},
+        {id:'t4c2h', label:'Diamond push-ups', reps:'20s', stat:'STR'},
+      ]},
+      { name:'Circuit 3 — Arms (20s/10s)', exercises:[
+        {id:'t4c3a', label:'Dumbbell rows', reps:'20s', stat:'STR'},
+        {id:'t4c3b', label:'Shoulder press', reps:'20s', stat:'STR'},
+        {id:'t4c3c', label:'Front raises', reps:'20s', stat:'STR'},
+        {id:'t4c3d', label:'Lateral raises', reps:'20s', stat:'STR'},
+        {id:'t4c3e', label:'Bicep curls', reps:'20s', stat:'STR'},
+        {id:'t4c3f', label:'Tricep kickbacks', reps:'20s', stat:'STR'},
+        {id:'t4c3g', label:'Calf raises', reps:'20s', stat:'VIT'},
+      ]},
+      { name:'Circuit 4 — Core (20s/10s)', exercises:[
+        {id:'t4c4a', label:'Knee touch', reps:'20s', stat:'COR'},
+        {id:'t4c4b', label:'Russian twists', reps:'20s', stat:'COR'},
+        {id:'t4c4c', label:'Bicycles', reps:'20s', stat:'COR'},
+        {id:'t4c4d', label:'Knee-to-elbow plank', reps:'20s', stat:'COR'},
+        {id:'t4c4e', label:'Knee touches', reps:'20s', stat:'COR'},
+        {id:'t4c4f', label:'Russian twists', reps:'20s', stat:'COR'},
+        {id:'t4c4g', label:'Bicycles', reps:'20s', stat:'COR'},
+        {id:'t4c4h', label:'Knee-to-elbow plank', reps:'20s', stat:'COR'},
+      ]},
+    ]
+  }
+];
+
+function getTierIndex(){
+  const cleared = state.totalQuestsCleared;
+  if(cleared < 6) return 0;
+  if(cleared < 13) return 1;
+  if(cleared < 20) return 2;
+  return 3;
+}
+
+/* ============ RENDER: CIRCUITS ============ */
+let openCircuits = {}; // circuit index -> bool
+
+function allExerciseIds(tier){
+  return tier.circuits.flatMap(c => c.exercises.map(e => e.id));
+}
+
+function renderCircuits(){
+  const tierIdx = getTierIndex();
+  const tier = TIERS[tierIdx];
+  document.getElementById('questTierTag').textContent = 'TIER ' + (tierIdx+1) + ' — ' + tier.label.toUpperCase();
+  document.getElementById('questSub').textContent = tier.sub;
+
+  const listEl = document.getElementById('circuitList');
+  listEl.innerHTML = '';
+
+  tier.circuits.forEach((circuit, ci) => {
+    const doneCount = circuit.exercises.filter(e => state.todayChecks[e.id]).length;
+    const div = document.createElement('div');
+    div.className = 'circuit';
+    const isOpen = openCircuits[ci] !== false; // default open
+    div.innerHTML = `
+      <div class="circuit-head" data-ci="${ci}">
+        <div class="circuit-name"><span class="num">${ci+1}.</span>${circuit.name}</div>
+        <div class="circuit-progress">${doneCount}/${circuit.exercises.length}</div>
+      </div>
+      <div class="circuit-body ${isOpen ? 'open' : ''}" id="cbody-${ci}">
+        ${circuit.exercises.map(ex => `
+          <div class="ex-row">
+            <div class="ex-check ${state.todayChecks[ex.id] ? 'done' : ''}" data-exid="${ex.id}">${state.todayChecks[ex.id] ? '✓' : ''}</div>
+            <div class="ex-label ${state.todayChecks[ex.id] ? 'done' : ''}">${ex.label}</div>
+            <div class="ex-reps">${ex.reps}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    listEl.appendChild(div);
+  });
+
+  // wire up interactions
+  listEl.querySelectorAll('.circuit-head').forEach(h => {
+    h.addEventListener('click', () => {
+      const ci = h.getAttribute('data-ci');
+      const body = document.getElementById('cbody-'+ci);
+      const nowOpen = !body.classList.contains('open');
+      body.classList.toggle('open', nowOpen);
+      openCircuits[ci] = nowOpen;
+    });
+  });
+  listEl.querySelectorAll('.ex-check').forEach(chk => {
+    chk.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = chk.getAttribute('data-exid');
+      state.todayChecks[id] = !state.todayChecks[id];
+      save();
+      renderCircuits();
+      updateClaimButton();
+    });
+  });
+
+  updateClaimButton();
+}
+
+function updateClaimButton(){
+  const tierIdx = getTierIndex();
+  const tier = TIERS[tierIdx];
+  const ids = allExerciseIds(tier);
+  const allDone = ids.every(id => state.todayChecks[id]);
+  const alreadyClaimedToday = state.lastQuestDate === todayStr();
+  const btn = document.getElementById('claimBtn');
+  btn.disabled = !allDone || alreadyClaimedToday;
+  btn.textContent = alreadyClaimedToday ? "Quest Cleared — Come Back Tomorrow" : (allDone ? "Claim Quest Reward" : "Complete All Circuits First");
+}
+
+/* ============ CLAIM / XP / RANK ============ */
+document.getElementById('claimBtn').addEventListener('click', () => {
+  const tierIdx = getTierIndex();
+  const tier = TIERS[tierIdx];
+  const ids = allExerciseIds(tier);
+  const exCount = ids.length;
+
+  // XP: base 50 + 4 per exercise + streak bonus (capped)
+  const streakBonus = Math.min(state.streak, 20) * 2;
+  const xpGained = 50 + exCount * 4 + streakBonus;
+
+  const prevRankIdx = getRankIndex(state.totalXP);
+
+  state.totalXP += xpGained;
+  state.totalQuestsCleared += 1;
+
+  // streak logic
+  const yesterday = new Date(Date.now() - 86400000);
+  const yStr = yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');
+  if(state.lastQuestDate === yStr){
+    state.streak += 1;
+  } else if(state.lastQuestDate !== todayStr()){
+    state.streak = 1;
+  }
+  state.lastQuestDate = todayStr();
+  state.penaltyActive = false;
+
+  // record history (stat tallies)
+  const statTally = {STR:0, AGI:0, VIT:0, COR:0};
+  tier.circuits.forEach(c => c.exercises.forEach(e => { statTally[e.stat] = (statTally[e.stat]||0) + 1; }));
+  state.history[todayStr()] = { xp: xpGained, stats: statTally, tier: tierIdx+1 };
+
+  save();
+  showToast('+' + xpGained + ' XP earned');
+
+  const newRankIdx = getRankIndex(state.totalXP);
+  renderAll();
+  if(newRankIdx > prevRankIdx){
+    setTimeout(() => showLevelUp(RANKS[newRankIdx].name), 500);
+  }
+});
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showLevelUp(rankName){
+  document.getElementById('levelupRank').textContent = rankName;
+  const subs = {
+    D: "The E-Rank tag no longer fits you.",
+    C: "Consistency is becoming your weapon.",
+    B: "Most hunters plateau here. You didn't.",
+    A: "Elite territory. Very few reach this floor.",
+    S: "Monarch tier. There is no ceiling above you now."
+  };
+  document.getElementById('levelupSub').textContent = subs[rankName] || "You have surpassed your former limits.";
+  document.getElementById('levelupOverlay').classList.add('show');
+}
+function closeLevelUp(){ document.getElementById('levelupOverlay').classList.remove('show'); }
+
+function showLootTitle(title){
+  document.getElementById('lootTitleText').textContent = title;
+  document.getElementById('lootOverlay').classList.add('show');
+}
+function closeLootTitle(){ document.getElementById('lootOverlay').classList.remove('show'); }
+
+/* ============ STATUS WINDOW RENDER ============ */
+function renderStatus(){
+  const rankIdx = getRankIndex(state.totalXP);
+  const rank = RANKS[rankIdx];
+  const next = RANKS[rankIdx+1];
+
+  document.getElementById('rankBadge').textContent = rank.name;
+  document.getElementById('hunterSub').textContent = `Rank ${rank.name} · ${state.totalQuestsCleared} quests cleared`;
+  document.getElementById('xpCurLabel').textContent = state.totalXP + ' XP';
+  document.getElementById('xpNextLabel').textContent = next ? (next.min - state.totalXP) + ' XP to ' + next.name + '-Rank' : 'MAX RANK REACHED';
+
+  const pct = next ? Math.min(100, ((state.totalXP - rank.min) / (next.min - rank.min)) * 100) : 100;
+  document.getElementById('xpFill').style.width = pct + '%';
+
+  document.getElementById('streakVal').textContent = state.streak;
+  document.getElementById('totalQuests').textContent = state.totalQuestsCleared;
+  document.getElementById('tierVal').textContent = getTierIndex()+1;
+  document.getElementById('penaltyCount').textContent = state.totalPenalties;
+}
+
+/* ============ PENALTY PANEL RENDER ============ */
+function renderPenalty(){
+  const panel = document.getElementById('penaltyPanel');
+  const body = document.getElementById('penaltyBody');
+  if(state.penaltyActive){
+    panel.style.display = 'block';
+    body.innerHTML = `You missed <b>${state.lastPenaltyMissedDays} day${state.lastPenaltyMissedDays===1?'':'s'}</b>. Streak reset to 0 and <b>-${state.lastPenaltyAmount} XP</b> applied.<br>Clear today's quest to exit the Penalty Zone.`;
+  } else {
+    panel.style.display = 'none';
+  }
+}
+
+/* ============ SIDE QUEST RENDER ============ */
+function renderSideQuest(){
+  const sq = getTodaysSideQuest();
+  const claimedToday = state.sideQuestClaimedDate === todayStr();
+  document.getElementById('sideQuestLabel').textContent = sq.label;
+  document.getElementById('sideQuestXpLabel').textContent = '+' + sq.xp + ' XP';
+  document.getElementById('sideQuestCheck').classList.toggle('done', claimedToday);
+  document.getElementById('sideQuestCheck').textContent = claimedToday ? '✓' : '';
+  const btn = document.getElementById('sideQuestBtn');
+  btn.disabled = claimedToday;
+  btn.textContent = claimedToday ? 'Side Quest Cleared Today' : 'Claim Side Quest';
+}
+document.getElementById('sideQuestBtn').addEventListener('click', () => {
+  if(state.sideQuestClaimedDate === todayStr()) return;
+  const sq = getTodaysSideQuest();
+  state.totalXP += sq.xp;
+  state.sideQuestClaimedDate = todayStr();
+  save();
+  showToast('+' + sq.xp + ' XP — Side Quest cleared');
+  renderAll();
+});
+
+/* ============ TITLE BADGE RENDER ============ */
+function renderTitleBadge(){
+  const wrap = document.getElementById('titleBadgeWrap');
+  wrap.innerHTML = state.currentTitle ? `<span class="title-badge">"${state.currentTitle}"</span>` : '';
+}
+
+/* ============ STATS BARS ============ */
+function renderStats(){
+  const totals = {STR:0, AGI:0, VIT:0, COR:0};
+  Object.values(state.history).forEach(h => {
+    if(h.stats){ Object.keys(totals).forEach(k => totals[k] += (h.stats[k]||0)); }
+  });
+  const max = Math.max(1, ...Object.values(totals));
+  ['STR','AGI','VIT','COR'].forEach(k => {
+    const pct = Math.round((totals[k]/max)*100);
+    document.getElementById('bar'+k).style.width = pct + '%';
+    document.getElementById('val'+k).textContent = totals[k];
+  });
+}
+
+/* ============ HEATMAP ============ */
+function renderHeatmap(){
+  const el = document.getElementById('heatmap');
+  el.innerHTML = '';
+  for(let i=13; i>=0; i--){
+    const d = new Date(Date.now() - i*86400000);
+    const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const entry = state.history[key];
+    const cell = document.createElement('div');
+    let cls = 'heat-cell';
+    if(entry){
+      const exCount = entry.stats ? Object.values(entry.stats).reduce((a,b)=>a+b,0) : 0;
+      cls += exCount > 15 ? ' lvl3' : exCount > 8 ? ' lvl2' : ' lvl1';
+    }
+    cell.className = cls;
+    cell.title = key + (entry ? ' — cleared' : '');
+    el.appendChild(cell);
+  }
+}
+
+/* ============ BOSS FIGHT ============ */
+function getWeekKey(){
+  const d = new Date();
+  const onejan = new Date(d.getFullYear(),0,1);
+  const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay()+1)/7);
+  return d.getFullYear()+'-W'+week;
+}
+function renderBoss(){
+  const tag = document.getElementById('bossTag');
+  const content = document.getElementById('bossContent');
+  const tierIdx = getTierIndex();
+
+  if(tierIdx < 3){
+    tag.textContent = 'LOCKED';
+    const needed = 20 - state.totalQuestsCleared;
+    content.innerHTML = `<div class="boss-locked">Reach <b>Tier 4 (Awakened)</b> to unlock the full filmed routine as a Boss Fight.<br>${Math.max(needed,0)} more quest${needed===1?'':'s'} to unlock.</div>`;
+    return;
+  }
+
+  const weekKey = getWeekKey();
+  const cleared = state.bossWeekCleared[weekKey];
+  tag.textContent = cleared ? 'CLEARED' : 'AVAILABLE';
+  content.innerHTML = `
+    <div class="sec-sub" style="margin-bottom:12px;">The complete 4-circuit routine, 20s work / 10s rest, exactly as filmed. Clear it once this week for a bonus reward.</div>
+    <button class="btn btn-gold" id="bossBtn" ${cleared ? 'disabled' : ''} style="${cleared ? 'opacity:0.4;' : ''}">${cleared ? 'Boss Cleared This Week' : 'Mark Boss Fight Cleared (+250 XP)'}</button>
+  `;
+  const bossBtn = document.getElementById('bossBtn');
+  if(bossBtn && !cleared){
+    bossBtn.addEventListener('click', () => {
+      state.bossWeekCleared[weekKey] = true;
+      state.totalXP += 250;
+      const newTitle = rollTitle();
+      state.titles.push(newTitle);
+      state.currentTitle = newTitle;
+      save();
+      showToast('+250 XP — Boss Fight cleared');
+      setTimeout(() => showLootTitle(newTitle), 400);
+      renderAll();
+    });
+  }
+}
+
+/* ============ RESET ============ */
+document.getElementById('resetLink').addEventListener('click', () => {
+  if(confirm('This wipes all rank, XP, streak and history data on this device. Continue?')){
+    state = defaultState();
+    state.todayDate = todayStr();
+    save();
+    renderAll();
+  }
+});
+
+/* ============ MASTER RENDER ============ */
+function renderAll(){
+  renderStatus();
+  renderPenalty();
+  renderCircuits();
+  renderSideQuest();
+  renderTitleBadge();
+  renderStats();
+  renderHeatmap();
+  renderBoss();
+  renderSyncPanel();
+}
+renderAll();
+if(getSyncCode()){ syncPull().then(renderAll); }
+</script>
+</body>
+</html>
